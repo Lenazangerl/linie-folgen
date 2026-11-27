@@ -7,125 +7,100 @@ const int M_LEFT = 1;
 const int M_RIGHT = 0;
 
 // Sensoren definieren
-const int SR = 3; 
-const int SL = 1; 
-const int SM = 2; 
+const int SR = 3;
+const int SL = 1;
+const int SM = 2;
 
 // derzeitige tic geschwindigkeit der reifen
 int LcurrentV = 0;
 int RcurrentV = 0;
 
-// derzeitige Farbe der Sensoren
+// welcher sensor auf wei/ oder schwraz zeigt 
 // weiß true schwarz false
 bool lColor = true;
 bool rColor = true;
-bool mColor = true;
+bool mColor = false;
+void acc(int goalVelocity) {
+	// Wenn beide Reifen gleich sind gleicher startwert
+	if(LcurrentV == RcurrentV) {
+		for(int i = RcurrentV; i < goalVelocity; i++) {
+			mav(M_LEFT, i + 10);
+			mav(M_RIGHT, i);
+			RcurrentV = i;
+			LcurrentV = i;
+		}
+	}
+	
+}
 
-// ändert die schwarz weiß werte der sensoren 
+// Schaut bei allen 3 Sensoren wo jeweils sie derzeit isnd also auf schwarz oder weiß und speicher es in eine lokal Var
 void SchwarzWeiß() {
 	// mittlerer sensor auf schwarz 
-	if(analog(SM) > 3900) {
+	if(analog(SM) > 3700) {
 		mColor = false;
 	}
-	// mittlerer sensor auf weiß 
-	else if(analog(SM) < 3700) {
+	else if(analog(SM) < 3500) {
 		mColor = true;
 	}
 	// linker sensor auf schwarz 
-	if(analog(SL) > 3600) {
+	if(analog(SL) >= 3500) {
 		lColor = false;
 	}
-	// linker sensor auf weiß 
-	else if(analog(SL) < 3550) {
+	else if(analog(SL) < 3500) {
 		lColor = true;
 	}
 	// rechter sensor auf schwarz 
-	if(analog(SR) > 3600) {
+	if(analog(SR) >= 3650) {
 		rColor = false;
 	}
-	// rechter sensor auf schwarz 
-	else if(analog(SR) < 3600) {
+	else if(analog(SR) < 3650) {
 		rColor = true;
 	}
 }
 
-boolean ausrichten() {
+void folgeLinie() {
 	SchwarzWeiß();
+	// beschleunigung nur wenn auch auf einer gerade ist 
+	if(LcurrentV == RcurrentV && mColor && !lColor && !rColor) {
+		for(int i = RcurrentV; i < 1500; i++) {
+			mav(M_LEFT, i + 10);
+			mav(M_RIGHT, i);
+			RcurrentV = i;
+			LcurrentV = i;
+		}
+	}
+	int i = 0;
+	while(true) {
+		i++;
+		SchwarzWeiß();
 		// Wenn rechts schwratz, l und m weiß is nach rechts fahren 
-		// für scharfe kurven bzw größere 
 		if(!rColor && lColor && mColor ) {
-			mav(M_LEFT, RcurrentV);
-			// das rechte rad wird sehr niedrig gesetzt 
-			mav(M_RIGHT, RcurrentV - (LcurrentV * 0.87));
-			return false;
+			mav(M_LEFT, 1500);
+			mav(M_RIGHT, 0);
+			i--;
+			SchwarzWeiß();
 		}
 		// Wenn links schwratz, r und m weiß is nach links fahren 
-		// für scharfe kurven bzw größere 
 		if(rColor && !lColor && mColor ) {
-			// das linke rad wird sehr niedrig gesetzt 
-			mav(M_LEFT, LcurrentV - (RcurrentV * 0.87));
-			mav(M_RIGHT, RcurrentV);
-			return false;
+			mav(M_LEFT, 0);
+			mav(M_RIGHT, 1500);
+			i--;
+			SchwarzWeiß();
 		}
-		// links && mitte auf schwarz muss mehr nach rechts fahren 
+		// wenn link false ist ist er auf schwraz dreht nach links 
 		if(!lColor && !mColor) {
-			mav(M_LEFT, LcurrentV - 4);
-			mav(M_RIGHT, RcurrentV);
-			return false;
+			mav(M_LEFT, 1000);
+			mav(M_RIGHT, 1500);
+			i--;	
+			SchwarzWeiß();
 		}
-		// rechts && mitte auf schwarz muss mehr nach links fahren 
 		if(!rColor && !mColor) {
-			mav(M_LEFT, LcurrentV);
-			mav(M_RIGHT, RcurrentV - 4);
-			return false;
+			mav(M_LEFT, 1500);
+			mav(M_RIGHT, 1000);
+			i--;
+			SchwarzWeiß();
 		}
-		return true;
-} 
-
-
-void acc(int goalVelocity) {
-	// Wenn beide Reifen gleich sind gleicher startwert
-		// der roboter erhöht um 40 tics immer 
-		boolean b = true;
-		while(true) {
-			// vor der beschleunigung wird geschaut wie er steht um sich auszurichten
-			b = ausrichten();
-
-			// sinn: er soll sich nur beschleuniegn wenn er auf einer geraden ist 
-			// soll auch stoppen wenn ausrichten false zurück gibt da er dann noch nciht gerade ist
-			// räder haben gleiche geschwindigkeit dann abbrechen  jedoch heir differnez unter 10 weil die räder sonst nicht gerade fahre ?
-			if((((LcurrentV - RcurrentV) <= 10) && RcurrentV >= goalVelocity) || !b) {
-				break;
-			}
-
-			
-			// damit er anfangs bzw bei niedrignw erte eine hohe beschleunigung hat und in danach immer das rad perfekt ausrichtet und nichts überspringt 
-			if(LcurrentV < 1300) {
-				LcurrentV = LcurrentV + 40;
-			}
-			else {
-				LcurrentV++;
-			}
-			if(RcurrentV < 1300) {
-				RcurrentV = RcurrentV + 40;
-			}
-			else {
-				RcurrentV++;
-			}
-
-			// ausgleichend er schiefen räder
-			mav(M_LEFT, LcurrentV + 10);
-			mav(M_RIGHT, RcurrentV);
-		}
-}
-
-void folgeLinie() {
-	while(true) {
-		// beschleunigt einmal auf 1500 bricht dann ab wegen while wiederholung aber da die räder
-		// geschnwidgkeit gespeichert wird startet sie nicht von neu 
-		acc(1500);
 	}
-	acc(0);
 }
 
 int main() {
