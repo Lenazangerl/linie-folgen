@@ -1,0 +1,113 @@
+#include <stdio.h>
+#include <kipr/wombat.h>
+#include <stdbool.h>
+
+// Motoren definieren
+const int M_LEFT = 1;
+const int M_RIGHT = 0;
+
+// Sensoren definieren
+const int SR = 3; //4000 b 3400 w
+const int SL = 1; ///3900b 3200 w 
+const int SM = 2; //3900 b 3400 w 
+
+// derzeitige tic geschwindigkeit der reifen
+int LcurrentV = 0;
+int RcurrentV = 0;
+
+// cutnwer 
+int e = 0;
+
+// welcher sensor auf wei/ oder schwraz zeigt 
+// weiß true schwarz false
+bool lColor = true;
+bool rColor = true;
+bool mColor = false;
+// Schaut bei allen 3 Sensoren wo jeweils sie derzeit isnd also auf schwarz oder weiß und speicher es in eine lokal Var
+void SchwarzWeiß() {
+	// mittlerer sensor auf schwarz 
+	if(analog(SM) > 3900) {
+		mColor = false;
+	}
+	else if(analog(SM) < 3700) {
+		mColor = true;
+	}
+	// linker sensor auf schwarz 
+	if(analog(SL) > 3600) {
+		lColor = false;
+	}
+	else if(analog(SL) < 3550) {
+		lColor = true;
+	}
+	// rechter sensor auf schwarz 
+	if(analog(SR) > 3600) {
+		rColor = false;
+	}
+	else if(analog(SR) < 3600) {
+		rColor = true;
+	}
+}
+
+void grad() {
+	SchwarzWeiß();
+		// Wenn rechts schwratz, l und m weiß is nach rechts fahren 
+		if(!rColor && lColor && mColor ) {
+			mav(M_LEFT, RcurrentV);
+			mav(M_RIGHT, RcurrentV - (LcurrentV * 0.87));
+			e = 0;
+			SchwarzWeiß();
+		}
+		// Wenn links schwratz, r und m weiß is nach links fahren 
+		if(rColor && !lColor && mColor ) {
+			mav(M_LEFT, LcurrentV - (RcurrentV * 0.87));
+			mav(M_RIGHT, RcurrentV);
+			e = 0;
+			SchwarzWeiß();
+		}
+		// wenn link false ist ist er auf schwraz dreht nach links 
+		if(!lColor && !mColor) {
+			mav(M_LEFT, LcurrentV - 3);
+			mav(M_RIGHT, RcurrentV);
+			e = 0;
+			SchwarzWeiß();
+		}
+		if(!rColor && !mColor) {
+			mav(M_LEFT, LcurrentV);
+			mav(M_RIGHT, RcurrentV - 4);
+			e = 0;
+			SchwarzWeiß();
+		}
+		if(rColor && mColor && lColor) {
+			e++;
+		}
+} 
+
+
+void acc(int goalVelocity) {
+	// Wenn beide Reifen gleich sind gleicher startwert
+	if(LcurrentV == RcurrentV ) {
+		for(int i = RcurrentV; i < goalVelocity; i = i + 40) {
+		grad();
+		mav(M_LEFT, i + 10);
+		mav(M_RIGHT, i);
+		RcurrentV = i;
+		LcurrentV = i;
+		}
+	}
+}
+
+void folgeLinie() {
+	acc(1500);
+	while(true) {
+		grad();
+		if(e > 550) {
+			break;
+		}
+	}
+	acc(0);
+}
+
+int main() {
+	folgeLinie();
+	return 0;
+}
