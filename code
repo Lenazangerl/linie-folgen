@@ -7,28 +7,27 @@ const int M_LEFT = 1;
 const int M_RIGHT = 0;
 
 // Sensoren definieren
-const int SR = 3; //4000 b 3400 w
-const int SL = 1; ///3900b 3200 w 
-const int SM = 2; //3900 b 3400 w 
+const int SR = 3; 
+const int SL = 1; 
+const int SM = 2; 
 
 // derzeitige tic geschwindigkeit der reifen
 int LcurrentV = 0;
 int RcurrentV = 0;
 
-// cutnwer 
-int e = 0;
-
-// welcher sensor auf wei/ oder schwraz zeigt 
+// derzeitige Farbe der Sensoren
 // weiß true schwarz false
 bool lColor = true;
 bool rColor = true;
-bool mColor = false;
-// Schaut bei allen 3 Sensoren wo jeweils sie derzeit isnd also auf schwarz oder weiß und speicher es in eine lokal Var
+bool mColor = true;
+
+// ändert die schwarz weiß werte der sensoren 
 void SchwarzWeiß() {
 	// mittlerer sensor auf schwarz 
 	if(analog(SM) > 3900) {
 		mColor = false;
 	}
+	// mittlerer sensor auf weiß 
 	else if(analog(SM) < 3700) {
 		mColor = true;
 	}
@@ -36,6 +35,7 @@ void SchwarzWeiß() {
 	if(analog(SL) > 3600) {
 		lColor = false;
 	}
+	// linker sensor auf weiß 
 	else if(analog(SL) < 3550) {
 		lColor = true;
 	}
@@ -43,66 +43,87 @@ void SchwarzWeiß() {
 	if(analog(SR) > 3600) {
 		rColor = false;
 	}
+	// rechter sensor auf schwarz 
 	else if(analog(SR) < 3600) {
 		rColor = true;
 	}
 }
 
-void grad() {
+boolean ausrichten() {
 	SchwarzWeiß();
 		// Wenn rechts schwratz, l und m weiß is nach rechts fahren 
+		// für scharfe kurven bzw größere 
 		if(!rColor && lColor && mColor ) {
 			mav(M_LEFT, RcurrentV);
+			// das rechte rad wird sehr niedrig gesetzt 
 			mav(M_RIGHT, RcurrentV - (LcurrentV * 0.87));
-			e = 0;
-			SchwarzWeiß();
+			return false;
 		}
 		// Wenn links schwratz, r und m weiß is nach links fahren 
+		// für scharfe kurven bzw größere 
 		if(rColor && !lColor && mColor ) {
+			// das linke rad wird sehr niedrig gesetzt 
 			mav(M_LEFT, LcurrentV - (RcurrentV * 0.87));
 			mav(M_RIGHT, RcurrentV);
-			e = 0;
-			SchwarzWeiß();
+			return false;
 		}
-		// wenn link false ist ist er auf schwraz dreht nach links 
+		// links && mitte auf schwarz muss mehr nach rechts fahren 
 		if(!lColor && !mColor) {
-			mav(M_LEFT, LcurrentV - 3);
+			mav(M_LEFT, LcurrentV - 4);
 			mav(M_RIGHT, RcurrentV);
-			e = 0;
-			SchwarzWeiß();
+			return false;
 		}
+		// rechts && mitte auf schwarz muss mehr nach links fahren 
 		if(!rColor && !mColor) {
 			mav(M_LEFT, LcurrentV);
 			mav(M_RIGHT, RcurrentV - 4);
-			e = 0;
-			SchwarzWeiß();
+			return false;
 		}
-		if(rColor && mColor && lColor) {
-			e++;
-		}
+		return true;
 } 
 
 
 void acc(int goalVelocity) {
 	// Wenn beide Reifen gleich sind gleicher startwert
-	if(LcurrentV == RcurrentV ) {
-		for(int i = RcurrentV; i < goalVelocity; i = i + 40) {
-		grad();
-		mav(M_LEFT, i + 10);
-		mav(M_RIGHT, i);
-		RcurrentV = i;
-		LcurrentV = i;
+		// der roboter erhöht um 40 tics immer 
+		boolean b = true;
+		while(true) {
+			// vor der beschleunigung wird geschaut wie er steht um sich auszurichten
+			b = ausrichten();
+
+			// sinn: er soll sich nur beschleuniegn wenn er auf einer geraden ist 
+			// soll auch stoppen wenn ausrichten false zurück gibt da er dann noch nciht gerade ist
+			// räder haben gleiche geschwindigkeit dann abbrechen  jedoch heir differnez unter 10 weil die räder sonst nicht gerade fahre ?
+			if((((LcurrentV - RcurrentV) <= 10) && RcurrentV >= goalVelocity) || !b) {
+				break;
+			}
+
+			
+			// damit er anfangs bzw bei niedrignw erte eine hohe beschleunigung hat und in danach immer das rad perfekt ausrichtet und nichts überspringt 
+			if(LcurrentV < 1300) {
+				LcurrentV = LcurrentV + 40;
+			}
+			else {
+				LcurrentV++;
+			}
+			if(RcurrentV < 1300) {
+				RcurrentV = RcurrentV + 40;
+			}
+			else {
+				RcurrentV++;
+			}
+
+			// ausgleichend er schiefen räder
+			mav(M_LEFT, LcurrentV + 10);
+			mav(M_RIGHT, RcurrentV);
 		}
-	}
 }
 
 void folgeLinie() {
-	acc(1500);
 	while(true) {
-		grad();
-		if(e > 550) {
-			break;
-		}
+		// beschleunigt einmal auf 1500 bricht dann ab wegen while wiederholung aber da die räder
+		// geschnwidgkeit gespeichert wird startet sie nicht von neu 
+		acc(1500);
 	}
 	acc(0);
 }
