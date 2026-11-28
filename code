@@ -17,44 +17,58 @@ int RcurrentV = 0;
 
 // welcher sensor auf wei/ oder schwraz zeigt 
 // weiß true schwarz false
-bool lColor = true;
-bool rColor = true;
-bool mColor = false;
+// 0 ist weiß 1 ist mitte 2 ist schwarz  3 ist für dunkeren mitte wetr 
+int lColor = 0;
+int rColor = 0;
+int mColor = 0;
 void acc(int goalVelocity) {
-	// Wenn beide Reifen gleich sind gleicher startwert
-	if(LcurrentV == RcurrentV) {
-		for(int i = RcurrentV; i < goalVelocity; i++) {
-			mav(M_LEFT, i + 10);
-			mav(M_RIGHT, i);
-			RcurrentV = i;
-			LcurrentV = i;
-		}
+	for(int i = RcurrentV; i < goalVelocity; i++) {
+		mav(M_LEFT, i + 10);
+		mav(M_RIGHT, i);
+		RcurrentV = i;
+		LcurrentV = i;
 	}
-	
 }
 
 // Schaut bei allen 3 Sensoren wo jeweils sie derzeit isnd also auf schwarz oder weiß und speicher es in eine lokal Var
 void SchwarzWeiß() {
+	// gerade aus fahren
+	if(analog(SL) < 3870 && analog(SL) > 3800 && analog(SR) > 3800 && analog(SR) < 3870) {
+		return;
+	}
 	// mittlerer sensor auf schwarz 
 	if(analog(SM) > 3700) {
-		mColor = false;
+		mColor = 2;
 	}
 	else if(analog(SM) < 3500) {
-		mColor = true;
+		mColor = 0;
 	}
 	// linker sensor auf schwarz 
-	if(analog(SL) >= 3500) {
-		lColor = false;
+	if(analog(SL) >= 3700) {
+		lColor = 2;
 	}
-	else if(analog(SL) < 3500) {
-		lColor = true;
+	// Zwischen schwarz und weiß
+	if(analog(SL) < 3700 && analog(SL) >= 3550) {
+		lColor = 1;
+	}
+	if(analog(SL) < 3550 && analog(SL) >= 3400) {
+		lColor = 3;
+	}
+	else if(analog(SL) < 3400) {
+		lColor = 0;
 	}
 	// rechter sensor auf schwarz 
-	if(analog(SR) >= 3650) {
-		rColor = false;
+	if(analog(SR) >= 3800) {
+		rColor = 2;
 	}
-	else if(analog(SR) < 3650) {
-		rColor = true;
+	if(analog(SR) < 3800 && analog(SR) >= 3400) {
+		rColor = 1;
+	}
+	if(analog(SR) < 3400 && analog(SR) >= 3100) {
+		rColor = 3;
+	}
+	else if(analog(SR) < 3100) {
+		rColor = 0;
 	}
 }
 
@@ -73,28 +87,65 @@ void folgeLinie() {
 	while(true) {
 		i++;
 		SchwarzWeiß();
-		// Wenn rechts schwratz, l und m weiß is nach rechts fahren 
-		if(!rColor && lColor && mColor ) {
+		// Wenn rechts schwratz, l und m weiß is nach rechts fahren
+		if(rColor == 2 && lColor == 1 && mColor == 0 ) {
+			mav(M_LEFT, 1500);
+			mav(M_RIGHT, 200);
+			i--;
+			SchwarzWeiß();
+		}
+		if(rColor == 2 && lColor == 0 && mColor == 0 ) {
 			mav(M_LEFT, 1500);
 			mav(M_RIGHT, 0);
 			i--;
 			SchwarzWeiß();
 		}
+		if(rColor == 1 && lColor == 2 && mColor == 0 ) {
+			mav(M_LEFT, 200);
+			mav(M_RIGHT, 1500);
+			i--;
+			SchwarzWeiß();
+		}
 		// Wenn links schwratz, r und m weiß is nach links fahren 
-		if(rColor && !lColor && mColor ) {
+		if(rColor == 0 && lColor == 2 && mColor == 0) {
 			mav(M_LEFT, 0);
 			mav(M_RIGHT, 1500);
 			i--;
 			SchwarzWeiß();
 		}
+		// zw wert 
+		if(lColor == 1 && mColor == 2) {
+			mav(M_LEFT, 1350);
+			mav(M_RIGHT, 1500);
+			i--;	
+			SchwarzWeiß();
+		}
+		if(lColor == 3 && mColor == 2) {
+			mav(M_LEFT, 1200);
+			mav(M_RIGHT, 1500);
+			i--;	
+			SchwarzWeiß();
+		}
 		// wenn link false ist ist er auf schwraz dreht nach links 
-		if(!lColor && !mColor) {
+		if(lColor == 2 && mColor == 2) {
 			mav(M_LEFT, 1000);
 			mav(M_RIGHT, 1500);
 			i--;	
 			SchwarzWeiß();
 		}
-		if(!rColor && !mColor) {
+		if(rColor == 1 && mColor == 2) {
+				mav(M_LEFT, 1500);
+				mav(M_RIGHT, 1350);
+				i--;	
+				SchwarzWeiß();
+		}
+		if(rColor == 3 && mColor == 2) {
+				mav(M_LEFT, 1500);
+				mav(M_RIGHT, 1200);
+				i--;	
+				SchwarzWeiß();
+		}
+		if(rColor == 2 && mColor == 2) {
 			mav(M_LEFT, 1500);
 			mav(M_RIGHT, 1000);
 			i--;
@@ -107,3 +158,5 @@ int main() {
 	folgeLinie();
 	return 0;
 }
+
+
